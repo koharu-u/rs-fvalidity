@@ -1,0 +1,31 @@
+[package]
+name = "rs-fvalidity"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+aes = "0.8"
+cbc = "0.1"
+hmac = "0.12"
+nix = { version = "0.31", features = ["time", "user"] }
+nusb = { version = "0.2.9", features = ["tokio"] }
+p256 = { version = "0.13", features = ["ecdh"] }
+serde_yaml = "0.9"
+sha2 = "0.10"
+subtle = "2"
+tokio = { version = "1", features = ["macros", "rt", "signal", "sync", "time"] }
+tokio-util = "0.7"
+zbus = { version = "5", default-features = false, features = ["tokio"] }
+futures-util = "0.3"
+
+[build-dependencies]
+ra-ap-rustc_lexer = "=0.186.0"
+
+[dev-dependencies]
+ra-ap-rustc_lexer = "=0.186.0"
+tokio = { version = "1", features = ["test-util"] }
+
+[[bench]]
+name = "calibration"
+harness = false

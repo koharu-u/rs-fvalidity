@@ -1,13 +1,14 @@
 import errno
 import logging
 import typing
-from binascii import hexlify, unhexlify
+from binascii import unhexlify
 from enum import Enum
 from struct import unpack
 
 import usb.core as ucore
 from usb.core import USBError
 
+from . import contract
 from .blobs import init_hardcoded, init_hardcoded_clean_slate
 from .util import assert_status
 
@@ -100,22 +101,28 @@ class Usb:
             out = out()
             if not out:
                 return 0
-        self.trace('>cmd> %s' % hexlify(out).decode())
+        if self.trace_enabled:
+            logging.debug('USB command write: %d bytes', len(out))
+        contract.event('usb.command.write')
         self.dev.write(1, out)
+        contract.event('usb.reply.read')
         resp = self.dev.read(129, 100 * 1024)
         resp = bytes(resp)
-        self.trace('<cmd< %s' % hexlify(resp).decode())
+        if self.trace_enabled:
+            logging.debug('USB command reply: %d bytes', len(resp))
         return resp
 
     def read_82(self):
         try:
+            contract.event('usb.image.read')
             resp = self.dev.read(130, 1024 * 1024, timeout=10000)
             resp = bytes(resp)
-            self.trace('<130< %d bytes' % len(resp))
-            #self.trace('<130< %s' % hexlify(resp).decode())
+            if self.trace_enabled:
+                logging.debug('USB image reply: %d bytes', len(resp))
             return resp
-        except Exception as e:
-            self.trace('<130< Error: %s' % repr(e))
+        except Exception:
+            if self.trace_enabled:
+                logging.debug('USB image read failed')
             return None
 
     # FIXME There is a chance of a race condition here
@@ -127,20 +134,19 @@ class Usb:
 
         while True:
             try:
+                contract.event('usb.interrupt.read')
                 resp = self.dev.read(131, 1024, timeout=100)
                 resp = bytes(resp)
-                self.trace('<int< %s' % hexlify(resp).decode())
+                if self.trace_enabled:
+                    logging.debug('USB interrupt reply: %d bytes', len(resp))
                 return resp
             except USBError as e:
                 if e.errno == errno.ETIMEDOUT:
+                    contract.event('usb.interrupt.timeout')
                     if self.cancel:
                         raise CancelledException()
                 else:
                     raise e
-
-    def trace(self, s: str):
-        if self.trace_enabled:
-            logging.debug(s)
 
 
 usb = Usb()

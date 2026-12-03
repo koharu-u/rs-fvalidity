@@ -143,9 +143,9 @@ class Tls:
 
         self.parse_tls_response(rsp)
 
-    def trace(self, s: str):
+    def trace(self, message: str, *args):
         if self.trace_enabled:
-            logging.debug(s)
+            logging.debug(message, *args)
 
     def app(self, b: typing.Union[bytes, typing.Callable[[], bytes]]):
         b = b() if callable(b) else b
@@ -214,11 +214,11 @@ class Tls:
         if sig != hs:
             raise Exception('Packet signature validation check failed')
 
-        self.trace('<tls< %02x: %s' % (t, hexlify(b).decode()))
+        self.trace('<tls< %02x: %d bytes', t, len(b))
         return b
 
     def sign(self, t: int, b: bytes):
-        self.trace('>tls> %02x: %s' % (t, hexlify(b).decode()))
+        self.trace('>tls> %02x: %d bytes', t, len(b))
 
         hdr = pack('>BBBH', t, 3, 3, len(b))
         sig = hmac.new(self.sign_key, hdr + b, sha256).digest()
@@ -418,7 +418,7 @@ class Tls:
             if id == 0xffff:
                 break
 
-            self.trace('block id %04x (%d bytes)' % (id, sz))
+            self.trace('block id %04x (%d bytes)', id, sz)
 
             m = sha256()
             m.update(body)
@@ -439,7 +439,7 @@ class Tls:
             elif id == 2:
                 self.handle_empty(body)
             else:
-                self.trace('unhandled block id %04x (%d bytes): %s' % (id, sz, hexlify(body)))
+                self.trace('unhandled block id %04x (%d bytes)', id, sz)
 
     def make_tls_flash_block(self, id: int, body: bytes):
         m = sha256()
@@ -465,7 +465,7 @@ class Tls:
     def handle_cert(self, body: bytes):
         # TODO validate cert, check if pub keys match
         self.tls_cert = body
-        self.trace('TLS cert blob: %s' % hexlify(self.tls_cert))
+        self.trace('TLS certificate: %d bytes', len(body))
 
     def handle_ecdh(self, body: bytes):
         self.ecdh_blob = body
@@ -479,9 +479,6 @@ class Tls:
         pubkey = ec.EllipticCurvePublicNumbers(x, y, ec.SECP256R1()).public_key(crypto_backend)
 
         self.ecdh_q = pubkey
-        self.trace('ECDH params:')
-        self.trace('x=0x%x' % x)
-        self.trace('y=0x%x' % y)
 
         l, signature = signature[:4], signature[4:]
         l, = unpack('<L', l)
@@ -527,10 +524,6 @@ class Tls:
 
         x, y, d = [int(hexlify(i[::-1]), 0x10) for i in [x, y, d]]
 
-        self.trace('Private key:')
-        self.trace('x=0x%x' % x)
-        self.trace('y=0x%x' % y)
-        self.trace('d=0x%x' % d)
 
         # Someone has reported that x and y are 0 after pairing with the latest windows driver.
         # pub_key = ec.EllipticCurvePublicNumbers(x, y, ec.SECP256R1())

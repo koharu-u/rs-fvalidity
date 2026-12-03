@@ -21,7 +21,7 @@ import yaml
 from gi.repository import GLib
 from usb import core as usb_core
 
-from validitysensor import init
+from validitysensor import contract, init
 from validitysensor.db import subtype_to_string, db, SidIdentity, User
 from validitysensor.init_data_dir import PYTHON_VALIDITY_DATA_DIR, init_data_dir
 from validitysensor.sensor import sensor, RebootException
@@ -66,19 +66,23 @@ class Device(dbus.service.Object):
 
     @dbus.service.method(dbus_interface=INTERFACE_NAME, in_signature='', out_signature='')
     def Suspend(self):
+        contract.event('dbus.Suspend')
         logging.debug('In Suspend')
 
     @dbus.service.method(dbus_interface=INTERFACE_NAME, in_signature='', out_signature='')
     def Resume(self):
+        contract.event('dbus.Resume')
         logging.debug('In Resume')
         tls.reset()
         try:
             init.open_common()
         except:
             init.open_common()
+        contract.event('dbus.Resume.complete')
 
     @dbus.service.method(dbus_interface=INTERFACE_NAME, in_signature="s", out_signature="as")
     def ListEnrolledFingers(self, user):
+        contract.event('dbus.ListEnrolledFingers')
         try:
             logging.debug('In ListEnrolledFingers %s' % user)
 
@@ -95,6 +99,7 @@ class Device(dbus.service.Object):
 
     @dbus.service.method(dbus_interface=INTERFACE_NAME, in_signature='s', out_signature='')
     def DeleteEnrolledFingers(self, user):
+        contract.event('dbus.DeleteEnrolledFingers')
         logging.debug('In DeleteEnrolledFingers %s' % user)
         usr = self.user2record(user)
 
@@ -105,6 +110,7 @@ class Device(dbus.service.Object):
 
     @dbus.service.method(dbus_interface=INTERFACE_NAME, in_signature='ss', out_signature='')
     def VerifyStart(self, user, finger):
+        contract.event('dbus.VerifyStart')
         logging.debug('In VerifyStart for %s, %s' % (user, finger))
 
         usr = self.user2record(user)
@@ -139,10 +145,12 @@ class Device(dbus.service.Object):
 
     @dbus.service.method(dbus_interface=INTERFACE_NAME, in_signature='', out_signature='')
     def Cancel(self):
+        contract.event('dbus.Cancel')
         sensor.cancel()
 
     @dbus.service.method(dbus_interface=INTERFACE_NAME, in_signature='ss', out_signature='')
     def EnrollStart(self, user, finger_name):
+        contract.event('dbus.EnrollStart')
         logging.debug('In EnrollStart %s for %s' % (finger_name, user))
 
         usr = self.user2identity(user)
@@ -177,18 +185,22 @@ class Device(dbus.service.Object):
 
     @dbus.service.signal(dbus_interface=INTERFACE_NAME, signature='sb')
     def VerifyStatus(self, result, done):
+        contract.event('dbus.VerifyStatus.' + result)
         logging.debug('VerifyStatus')
 
     @dbus.service.signal(dbus_interface=INTERFACE_NAME, signature='s')
     def VerifyFingerSelected(self, finger):
+        contract.event('dbus.VerifyFingerSelected.any')
         logging.debug('VerifyFingerSelected')
 
     @dbus.service.signal(dbus_interface=INTERFACE_NAME, signature='sb')
     def EnrollStatus(self, result, done):
+        contract.event('dbus.EnrollStatus.' + result)
         logging.debug('EnrollStatus')
 
     @dbus.service.method(dbus_interface=INTERFACE_NAME, in_signature='s', out_signature='s')
     def RunCmd(self, cmd):
+        contract.event('dbus.RunCmd')
         logging.debug('RunCmd')
         return hexlify(tls.app(unhexlify(cmd))).decode()
 
@@ -226,6 +238,8 @@ def main():
                         type=Path,
                         help='Path to config files')
     args = parser.parse_args()
+    contract.enable_from_environment()
+    contract.event('daemon.start')
 
     if args.debug:
         level = logging.DEBUG
@@ -270,6 +284,7 @@ def main():
         logging.debug('Initialization ended up in rebooting the sensor. Normal exit.')
         sys.exit(0)
 
+    contract.event('daemon.reader_opened')
     bus = dbus.SystemBus()
 
     svc = Device(bus, config)
@@ -282,6 +297,7 @@ def main():
             mgr = bus.get_object(name, '/net/reactivated/Fprint/Manager')
             mgr = dbus.Interface(mgr, 'net.reactivated.Fprint.Manager')
             mgr.RegisterDevice(svc)
+            contract.event('dbus.RegisterDevice.complete')
 
     watcher = bus.watch_name_owner('net.reactivated.Fprint', watch_cb)
 

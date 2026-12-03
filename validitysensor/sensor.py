@@ -9,6 +9,7 @@ from time import sleep
 
 from usb import core as usb_core
 
+from . import contract
 from . import timeslot as prg
 from .blobs import reset_blob
 from .db import db, SidIdentity
@@ -701,10 +702,13 @@ class Sensor:
             if b[0] != 0:
                 raise Exception('wait_start: Unexpected interrupt type %s' % hexlify(b).decode())
 
+            contract.event('capture.ready')
+
             # wait for finger
             while True:
                 b = usb.wait_int()
                 if b[0] == 2:
+                    contract.event('capture.finger_detected')
                     break
 
             # wait capture complete
@@ -736,6 +740,7 @@ class Sensor:
 
         finally:
             tls.app(unhexlify('04'))  # capture stop if still running, cleanup
+            contract.event('capture.cleaned_up')
 
     def enrollment_update_start(self, key: int) -> int:
         rsp = tls.app(pack('<BLL', 0x68, key, 0))
@@ -893,6 +898,7 @@ class Sensor:
         finally:
             # cleanup, ignore any errors
             tls.app(unhexlify('6200000000'))
+            contract.event('match.cleaned_up')
 
     def identify(self, update_cb: typing.Callable[[Exception], None]):
         while True:

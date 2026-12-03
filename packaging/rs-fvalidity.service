@@ -1,0 +1,12 @@
+[Unit]
+Description=Rust Validity fingerprint reader
+After=open-fprintd.service python3-validity.service
+Conflicts=python3-validity.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/rs-fvalidity
+Restart=no
+
+[Install]
+WantedBy=multi-user.target
